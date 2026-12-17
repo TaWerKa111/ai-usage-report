@@ -20,9 +20,13 @@ export function isValidDay(value) {
   return new Date(ms).toISOString().slice(0, 10) === value;
 }
 
-/** Add a whole number of UTC days to a YYYY-MM-DD string. */
+/** Add UTC days, returning null if the result is outside YYYY-MM-DD. */
 export function addDays(day, delta) {
-  return new Date(Date.parse(`${day}T00:00:00.000Z`) + delta * DAY_MS).toISOString().slice(0, 10);
+  const date = new Date(Date.parse(`${day}T00:00:00.000Z`) + delta * DAY_MS);
+  if (Number.isNaN(date.getTime()) || date.getUTCFullYear() < 0 || date.getUTCFullYear() > 9999) {
+    return null;
+  }
+  return date.toISOString().slice(0, 10);
 }
 
 /** Inclusive number of calendar days between two valid YYYY-MM-DD strings. */

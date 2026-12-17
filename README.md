@@ -7,7 +7,7 @@
 
 **One private, offline usage report for your AI coding tools.** `ai-usage-report` reads the local session stores of **T3 Code**, **OpenAI Codex CLI**, **Claude Code**, and **OpenCode**, then shows tokens, cache hit rate, recorded and estimated cost, sessions, and model-level trends in your terminal, as JSON, or as CSV.
 
-It has **zero runtime dependencies**, makes **no network requests**, and **never reads or outputs prompt or message text**.
+It runs **entirely locally and offline** with **zero runtime dependencies** and **zero network requests**. It extracts usage metadata and never saves, transmits, or prints prompt or response text.
 
 ## Highlights
 
@@ -83,9 +83,9 @@ By default, `--sources all` auto-detects which local stores exist and silently s
 
 ### Parser behavior notes
 
-- **T3 Code:** reads cost as recorded when `costSource` is present and not an "unpriced" marker (or when a numeric `costUsd` is present without `costSource`). Buckets marked `unpriced` fall back to built-in estimation unless `--no-estimate` is set. `cacheSavingsUsd` from T3 is reported as recorded cache savings.
-- **Codex CLI:** prefers `payload.info.last_token_usage` on each `token_count` event. Cumulative `total_token_usage` snapshots are compared per session file: repeated identical snapshots are skipped, and when `last_token_usage` is missing or empty the parser uses the monotonic delta (or the new total after a counter reset). Codex `input_tokens` includes cached input, so `uncachedInputTokens = max(0, input_tokens - cached_input_tokens)`. `cache_write_input_tokens` maps to cache-creation tokens. Days are derived from event timestamps in UTC.
-- **Claude Code:** `input_tokens` is mapped directly to uncached input; `cache_read_input_tokens` and `cache_creation_input_tokens` map to cached input and cache-creation tokens. Streaming duplicates are deduplicated by `message.id` and/or `requestId` aliases: the highest `output_tokens` wins, ties go to the latest timestamp, then to the later line.
+- **T3 Code:** keeps the latest cached bucket per day, provider, and model, using unfiltered summaries when available. It reads cost as recorded when `costSource` is present and not an "unpriced" marker (or when a numeric `costUsd` is present without `costSource`). Buckets marked `unpriced` fall back to built-in estimation unless `--no-estimate` is set. `cacheSavingsUsd` from T3 is reported as recorded cache savings.
+- **Codex CLI:** prefers `payload.info.last_token_usage` on each `token_count` event. Cumulative `total_token_usage` snapshots are compared per session file: repeated identical snapshots are skipped, and when `last_token_usage` is missing or empty the parser uses the monotonic delta (or the new total after a counter reset). Standalone `last_token_usage` advances the cumulative baseline. Events without timestamps update the baseline but are excluded from the report. Uncached input excludes cache reads and writes. Output and reasoning are counted separately when Codex reports inclusive output. Days are derived from event timestamps in UTC.
+- **Claude Code:** `input_tokens` is mapped directly to uncached input; `cache_read_input_tokens` and `cache_creation_input_tokens` map to cached input and cache-creation tokens. Streaming duplicates are deduplicated by `message.id` and/or `requestId` aliases: the highest `output_tokens` wins, ties go to the latest timestamp, then to the later line. Usage stays on the earliest UTC day across those updates.
 - **OpenCode:** `tokens.input` is uncached input, `tokens.cache.read` is cached input, `tokens.cache.write` is cache-creation input, and `tokens.output` / `tokens.reasoning` map to output and reasoning tokens. `cost` is recorded cost, including an explicit `0`. `time_created` is treated as Unix milliseconds, or as Unix seconds when its absolute value is below `1e12`.
 
 ## Usage
@@ -186,7 +186,7 @@ Models (top 8 of 8, sorted by cost)
 | `sessions` | Distinct local session ids (Codex/Claude/OpenCode) or T3's reported per-bucket session counts. T3 only stores per-bucket counts, so the same T3 session may be counted in more than one bucket/day. |
 | `records` | T3 bucket record counts, Codex accepted `token_count` events, deduplicated Claude usage messages, or OpenCode assistant rows with tokens. |
 | `cacheSavingsUsd` | Sum of recorded `cacheSavingsUsd` values from T3 Code buckets; it is not estimated for other sources. |
-| `reasoningTokens` | Reported separately and included in total tokens. On providers where reasoning is a subset of output tokens (for example Codex/OpenAI), it is **not** charged a second time in estimated cost. |
+| `reasoningTokens` | Reported separately and included in total tokens. When Codex reports reasoning as part of output, the parser splits the reported output into separate output and reasoning counts. |
 
 ### JSON structure
 
@@ -382,7 +382,7 @@ Important limitations:
 - **Unknown models are left unpriced, never guessed.** Private, renamed, or local models (for example `gpt-oss-20b` or a custom fine-tune) have no price until you add them to `src/pricing.mjs`. They show up as `unpricedRecords` / `unpricedTokens` and with a `*` marker.
 - **Name matching** strips provider prefixes, snapshot dates (`-20250514`, `-2025-04-14`), `-latest`, context suffixes like `[1m]`, and punctuation differences. It is intentionally family-based, so a new minor version can inherit the family rate until the table is updated.
 - **Not modeled:** long-context/tiered pricing (for example Gemini 2.5 Pro above 200k input tokens), batch or off-peak discounts, regional taxes, reasoning-token premiums, separate 1-hour Anthropic cache writes, or negotiated rates. Anthropic cache writes use the default 5-minute 1.25x input multiplier.
-- **Reasoning tokens are not charged twice.** The estimator charges uncached input, cache reads, cache writes, and output tokens. Reasoning tokens are included in output tokens on providers that report them as a breakdown.
+- **Reasoning and output use the same rate.** The estimator charges uncached input, cache reads, cache writes, and the sum of the separate output and reasoning counts.
 - **Explicit zero costs are preserved.** OpenCode `cost: 0`, and T3 buckets marked `providerReported` / `modelPriced` with zero cost, count as recorded `$0` rather than being re-estimated. T3 `unpriced` buckets and OpenCode rows without a usable `cost` are estimated unless `--no-estimate` is set.
 - **`--no-estimate`** leaves every record without a recorded cost unpriced. Recorded costs are unaffected.
 
@@ -393,8 +393,8 @@ Important limitations:
 - **No network.** The CLI does not import or call `http`, `https`, `http2`, `net`, `tls`, `dns`, `dgram`, `fetch`, WebSocket, or any cloud SDK. There is no telemetry, update check, or remote pricing download.
 - **Zero runtime dependencies.** The only imports are Node built-ins. Nothing is fetched or executed from npm at runtime.
 - **T3 Code:** reads only the usage cache JSON and only the bucket fields listed above. Prompt text is not present in those fields.
-- **Codex and Claude JSONL files:** the parser reads each transcript file line by line, but calls `JSON.parse` only on lines that can be metadata. For Codex those are lines containing `session_meta`, `turn_context`, or `token_count`; for Claude those are lines containing `usage`. Message, reasoning, tool-output, and user-content lines are skipped without decoding. Fields read from parsed metadata are limited to identifiers, model/provider, timestamps, and token counts.
-- **OpenCode:** opens the SQLite database read-only (`node:sqlite` `readOnly: true` or `sqlite3 -readonly`) and runs one query selecting `session_id`, `time_created`, and `data` for assistant messages with tokens. From the `data` JSON it reads only token counts, cost, provider/model identifiers, and the timestamp; message parts and text are never selected or emitted.
+- **Codex and Claude JSONL files:** the parsers read local transcript files and parse lines that may contain usage metadata. Codex looks for `session_meta`, `turn_context`, or `token_count`. Claude looks for `usage`. Parsed lines can also contain prompt or response text. The parsers extract only identifiers, model and provider names, timestamps, and token counts.
+- **OpenCode:** opens the SQLite database read-only (`node:sqlite` `readOnly: true` or `sqlite3 -readonly`) and runs one query selecting `session_id`, `time_created`, and `data` for assistant messages with tokens. From the `data` JSON it reads only token counts, cost, provider/model identifiers, and the timestamp; message parts and text are excluded from extracted usage records.
 - **No prompt or message text in output.** Unit and end-to-end tests embed sentinel strings in synthetic prompt/content fields and assert that none of the terminal, JSON, or CSV output contains them. Session ids and message/request ids are used only internally for counting and deduplication and are not included in reports.
 - **Local paths in JSON.** `sources[].path` and `sources[].info` expose local store paths and parser metadata in JSON to make reports diagnosable. Strip them if you publish a report. Terminal and CSV output do not include local paths.
 - **No secrets or credentials.** No API keys, environment tokens, or account identifiers are read.

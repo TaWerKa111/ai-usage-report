@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { buildReport } from '../src/aggregate.mjs';
 import { loadT3 } from '../src/parsers/t3.mjs';
 import { tempDir, writeJson, writeFixture } from './helpers.mjs';
 
@@ -166,4 +167,40 @@ test('T3 parser reports clear errors for missing, invalid, or wrongly shaped cac
 
   const wrongShape = writeJson(dir, 'wrong.json', { entries: {} });
   assert.throws(() => loadT3(wrongShape), /"entries" must be an array/);
+});
+
+test('T3 selects the freshest unfiltered bucket per day, provider, and model', (t) => {
+  const dir = tempDir(t);
+  const day = '2026-02-09';
+  const entry = (readAt, sinceDay, timeZone, filter, buckets) => ({
+    key: JSON.stringify([timeZone, sinceDay, day, 'day', filter, {}]),
+    summary: { readAt, sinceDay, untilDay: day, timeZone, buckets },
+  });
+  const filtered = entry('2026-02-10T10:00:00Z', day, 'UTC', { provider: 'codex' }, [
+    bucket({ records: 100 }),
+    bucket({ model: 'filtered-only' }),
+  ]);
+  const cachePath = writeJson(dir, 'overlap.json', {
+    entries: [
+      entry('2026-02-09T12:00:00+01:00', day, 'Europe/Berlin', null, [
+        bucket({ records: 5, unpricedRecords: 2, unpricedTokens: 80 }),
+      ]),
+      entry('2026-02-09T10:30:00Z', '2026-02-08', 'UTC', null, [
+        bucket({ records: 3 }),
+        bucket({ day: '2026-02-08', records: 4 }),
+      ]),
+      filtered,
+    ],
+  });
+
+  const result = loadT3(cachePath);
+  assert.equal(result.info.cacheReadAt, '2026-02-09T12:00:00+01:00');
+  assert.deepEqual(result.records.map(({ day, records }) => [day, records]), [[day, 5], ['2026-02-08', 4]]);
+  const { totals } = buildReport({ since: '2026-02-08', until: day, sourceResults: [result] });
+  assert.equal(totals.recordedCostUsd, 2.5);
+  assert.equal(totals.unpricedRecords, 2);
+  assert.equal(totals.unpricedTokens, 80);
+
+  const filteredOnly = loadT3(writeJson(dir, 'filtered.json', { entries: [filtered] }));
+  assert.equal(filteredOnly.records.length, 2);
 });

@@ -16,3 +16,7 @@ coverage/
 
 # Packaging artifacts
 *.tgz
+
+# Keep Claude source and tests visible with a global *CLAUDE* ignore
+!src/parsers/claude.mjs
+!test/claude.test.mjs

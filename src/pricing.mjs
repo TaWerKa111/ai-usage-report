@@ -450,11 +450,12 @@ export function costFromPricing(totals, pricing) {
   const cached = Math.max(0, Number(totals?.cachedInputTokens) || 0);
   const cacheWrite = Math.max(0, Number(totals?.cacheCreationTokens) || 0);
   const output = Math.max(0, Number(totals?.outputTokens) || 0);
+  const reasoning = Math.max(0, Number(totals?.reasoningTokens) || 0);
   return (
     (uncached * pricing.inputPerMTok +
       cached * pricing.cacheReadPerMTok +
       cacheWrite * pricing.cacheWritePerMTok +
-      output * pricing.outputPerMTok) /
+      (output + reasoning) * pricing.outputPerMTok) /
     1_000_000
   );
 }

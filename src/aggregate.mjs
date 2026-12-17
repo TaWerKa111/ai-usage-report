@@ -43,6 +43,7 @@ export function resolvePeriod({ days = 7, since = null, until = null, today = ut
 
   const end = until ?? todayDay;
   const start = since ?? addDays(end, -(days - 1));
+  if (!isValidDay(start)) throw new Error('--days and --until must produce a valid start date in YYYY-MM-DD format');
   if (start > end) {
     throw new Error(`--since (${start}) is after --until (${end})`);
   }
@@ -87,7 +88,10 @@ class Accumulator {
     const units = recordCount > 0 ? recordCount : 1;
     if (cost.kind === 'recorded') {
       this.recordedCostUsd += cost.usd;
-      this.recordedRecords += units;
+      const unpricedRecords = Number(record.unpricedRecords) || 0;
+      this.recordedRecords += Math.max(1, units - unpricedRecords);
+      this.unpricedRecords += unpricedRecords;
+      this.unpricedTokens += Number(record.unpricedTokens) || 0;
     } else if (cost.kind === 'estimated') {
       this.estimatedCostUsd += cost.usd;
       this.estimatedRecords += units;

@@ -107,16 +107,16 @@ test('unknown, private, or empty model names return null instead of guessing', (
   }
 });
 
-test('cost estimation applies uncached, cached, cache-write, and output rates without double-billing reasoning', () => {
+test('cost estimation applies uncached, cached, cache-write, and prices reasoning at the output rate', () => {
   const usage = {
     uncachedInputTokens: 1_000,
     cachedInputTokens: 2_000,
     cacheCreationTokens: 500,
     outputTokens: 100,
-    reasoningTokens: 9_999_999,
+    reasoningTokens: 20,
   };
-  // 1000*3 + 2000*0.3 + 500*3.75 + 100*15 = 6975 micro-dollars.
-  assertClose(assert, estimateCostUsd('claude-3-5-sonnet', usage), 0.006975, 1e-12);
+  // 1000*3 + 2000*0.3 + 500*3.75 + (100+20)*15 = 7275 micro-dollars.
+  assertClose(assert, estimateCostUsd('claude-3-5-sonnet', usage), 0.007275, 1e-12);
 
   const pricing = lookupPricing('gpt-4o');
   assertClose(

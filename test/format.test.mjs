@@ -309,3 +309,13 @@ test('renderHumanReport handles empty reports and empty optional sections', () =
   assert.equal(text.includes('Notes'), false);
   assert.equal(text.includes('Guardrails'), false);
 });
+
+test('CSV neutralizes formula prefixes and preserves signed numeric cells', () => {
+  for (const prefix of ['=', '+', '-', '@', '\t']) {
+    assert.equal(csvEscape(prefix + 'text'), "'" + prefix + 'text');
+  }
+  assert.equal(csvEscape('\rtext'), '"\'\rtext"');
+  assert.equal(csvEscape('=SUM(1,2)'), '"\'=SUM(1,2)"');
+  assert.equal(csvEscape('-12.34'), '-12.34');
+  assert.equal(csvEscape(-1e-9), '-1e-9');
+});

@@ -102,17 +102,17 @@ test('Codex parser accumulates last_token_usage, tracks model switches, and skip
     result.records.map((record) => record.totals),
     [
       {
-        uncachedInputTokens: 80,
+        uncachedInputTokens: 75,
         cachedInputTokens: 20,
         cacheCreationTokens: 5,
-        outputTokens: 10,
+        outputTokens: 6,
         reasoningTokens: 4,
       },
       {
         uncachedInputTokens: 50,
         cachedInputTokens: 150,
         cacheCreationTokens: 0,
-        outputTokens: 30,
+        outputTokens: 20,
         reasoningTokens: 10,
       },
       {
@@ -125,10 +125,10 @@ test('Codex parser accumulates last_token_usage, tracks model switches, and skip
     ]
   );
   assert.deepEqual(sumTotals(result.records), {
-    uncachedInputTokens: 180,
+    uncachedInputTokens: 175,
     cachedInputTokens: 170,
     cacheCreationTokens: 5,
-    outputTokens: 45,
+    outputTokens: 31,
     reasoningTokens: 14,
   });
   assert.deepEqual(result.info, {
@@ -170,14 +170,14 @@ test('Codex parser computes deltas from total_token_usage and handles resets and
     uncachedInputTokens: 180,
     cachedInputTokens: 100,
     cacheCreationTokens: 0,
-    outputTokens: 35,
+    outputTokens: 30,
     reasoningTokens: 5,
   });
   assert.deepEqual(
     result.records.map((record) => record.totals),
     [
       { uncachedInputTokens: 60, cachedInputTokens: 40, cacheCreationTokens: 0, outputTokens: 10, reasoningTokens: 0 },
-      { uncachedInputTokens: 90, cachedInputTokens: 60, cacheCreationTokens: 0, outputTokens: 20, reasoningTokens: 5 },
+      { uncachedInputTokens: 90, cachedInputTokens: 60, cacheCreationTokens: 0, outputTokens: 15, reasoningTokens: 5 },
       { uncachedInputTokens: 20, cachedInputTokens: 0, cacheCreationTokens: 0, outputTokens: 5, reasoningTokens: 0 },
       { uncachedInputTokens: 10, cachedInputTokens: 0, cacheCreationTokens: 0, outputTokens: 0, reasoningTokens: 0 },
     ]
@@ -215,7 +215,7 @@ test('Codex parser ignores unrelated records, reports malformed and untimed even
     uncachedInputTokens: 20,
     cachedInputTokens: 60,
     cacheCreationTokens: 0,
-    outputTokens: 10,
+    outputTokens: 8,
     reasoningTokens: 2,
   });
   assert.deepEqual(result.warnings, [
@@ -255,4 +255,51 @@ test('Codex parser recurses into nested directories and returns empty results fo
   assert.deepEqual(empty.records, []);
   assert.equal(empty.info.filesScanned, 0);
   assert.throws(() => loadCodex(`${dir}/does-not-exist`), /ENOENT|no such file/i);
+});
+
+test('Codex parser advances the cumulative baseline for standalone and untimed events', (t) => {
+  const dir = tempDir(t);
+  writeJsonl(dir, 'mixed.jsonl', [
+    tokenCount('2026-02-10T23:58:00Z', undefined, usage(100, 20, 10, 2, 5)),
+    tokenCount('2026-02-10T23:59:00Z', usage(50, 10, 10, 3, 2)),
+    tokenCount(undefined, undefined, usage(200, 40, 30, 8, 10)),
+    tokenCount('2026-02-11T00:00:00Z', undefined, usage(230, 45, 40, 12, 11)),
+  ]);
+
+  const result = loadCodex(dir);
+  assert.equal(result.info.invalidTimestamps, 1);
+  assert.deepEqual(
+    result.records.map(({ day, totals }) => [day, totals.uncachedInputTokens, totals.outputTokens]),
+    [['2026-02-10', 75, 8], ['2026-02-10', 38, 7], ['2026-02-11', 24, 6]]
+  );
+  assert.equal(result.records[2].totals.reasoningTokens, 4);
+  assert.equal(result.records[2].totals.cacheCreationTokens, 1);
+});
+
+test('Codex parser deducts last-only usage from a later dated snapshot', (t) => {
+  const dir = tempDir(t);
+  writeJsonl(dir, 'mixed.jsonl', [
+    tokenCount('2026-02-10T23:58:00Z', undefined, usage(100, 0, 10)),
+    tokenCount('2026-02-10T23:59:00Z', usage(50, 0, 5)),
+    tokenCount('2026-02-11T00:00:00Z', undefined, usage(170, 0, 17)),
+  ]);
+
+  const { records } = loadCodex(dir);
+  assert.deepEqual(records.map(({ totals }) => totals.uncachedInputTokens), [100, 50, 20]);
+});
+
+test('Codex parser preserves output when reasoning is reported separately', (t) => {
+  const dir = tempDir(t);
+  const event = tokenCount('2026-02-10T23:59:00Z', usage(100, 20, 10, 4, 5));
+  event.payload.info.last_usage_includes_reasoning = false;
+  writeJsonl(dir, 'reasoning.jsonl', [event]);
+
+  const { records } = loadCodex(dir);
+  assert.deepEqual(records[0].totals, {
+    uncachedInputTokens: 75,
+    cachedInputTokens: 20,
+    cacheCreationTokens: 5,
+    outputTokens: 10,
+    reasoningTokens: 4,
+  });
 });

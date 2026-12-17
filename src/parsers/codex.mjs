@@ -13,11 +13,10 @@ import {
 /**
  * Normalize one Codex usage object into our five token fields.
  *
- * Codex reports `input_tokens` including cached input, so uncached input is
- * derived by subtraction. `output_tokens` already includes reasoning tokens;
- * reasoning is kept as a separate informational field.
+ * Codex input includes cache reads and writes. Output usually includes reasoning.
+ * Normalize these counts into disjoint fields.
  */
-function normalizeUsage(raw) {
+function normalizeUsage(raw, includesReasoning) {
   if (!isPlainObject(raw)) return null;
   const input = nonNegative(raw.input_tokens);
   const cached = nonNegative(raw.cached_input_tokens);
@@ -25,10 +24,10 @@ function normalizeUsage(raw) {
   const output = nonNegative(raw.output_tokens);
   const reasoning = nonNegative(raw.reasoning_output_tokens);
   return {
-    uncachedInputTokens: Math.max(0, input - cached),
+    uncachedInputTokens: Math.max(0, input - cached - cacheWrite),
     cachedInputTokens: cached,
     cacheCreationTokens: cacheWrite,
-    outputTokens: output,
+    outputTokens: includesReasoning && output >= reasoning ? output - reasoning : output,
     reasoningTokens: reasoning,
   };
 }
@@ -140,13 +139,11 @@ export function loadCodex(sessionsDir) {
 
       const info = entry.payload.info;
       const day = toUtcDay(entry.timestamp);
-      if (!day) {
-        invalidTimestamps += 1;
-        continue;
-      }
+      if (!day) invalidTimestamps += 1;
 
-      const last = normalizeUsage(info.last_token_usage);
-      const total = normalizeUsage(info.total_token_usage);
+      const includesReasoning = info.last_usage_includes_reasoning !== false;
+      const last = normalizeUsage(info.last_token_usage, includesReasoning);
+      const total = normalizeUsage(info.total_token_usage, includesReasoning);
       if (!last && !total) continue;
 
       let chosen = null;
@@ -172,9 +169,15 @@ export function loadCodex(sessionsDir) {
         lastTotal = total;
       } else {
         chosen = hasTokens(last) ? last : null;
+        // The baseline can share its totals with an emitted record.
+        const advancedTotal = emptyTotals();
+        for (const field of TOKEN_FIELDS) {
+          advancedTotal[field] = (lastTotal?.[field] ?? 0) + last[field];
+        }
+        lastTotal = advancedTotal;
       }
 
-      if (!chosen) continue;
+      if (!day || !chosen) continue;
 
       const eventModel = currentModel ?? nonEmptyString(entry.payload.model) ?? 'unknown';
       fileRecords.push({

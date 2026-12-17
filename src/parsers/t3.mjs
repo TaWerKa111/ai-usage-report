@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-import { coerceTotals, isPlainObject, isValidDay, nonEmptyString, nonNegative } from '../utils.mjs';
+import { coerceTotals, isPlainObject, isValidDay, nonEmptyString, nonNegative, toEpochMs } from '../utils.mjs';
 
 const MISSING_COST_SOURCES = new Set(['unpriced', 'unknown', 'none', 'missing']);
 
@@ -8,6 +8,17 @@ function finiteNumberOrNull(value) {
   if (value === null || value === undefined || value === '') return null;
   const numeric = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(numeric) ? numeric : null;
+}
+
+function isFiltered(key) {
+  if (typeof key !== 'string') return false;
+  try {
+    // T3 serializes [timeZone, sinceDay, untilDay, grouping, filter, settings].
+    const parts = JSON.parse(key);
+    return Array.isArray(parts) && parts[4] != null;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -37,37 +48,29 @@ export function loadT3(cachePath) {
     throw new Error(`Invalid T3 Code cache "${cachePath}": "entries" must be an array`);
   }
 
-  const records = [];
+  const buckets = new Map();
   let skippedEntries = 0;
   let skippedBuckets = 0;
-  let latestSummary = null;
+  const summaries = [];
 
   for (const entry of data.entries) {
     const summary = isPlainObject(entry) ? entry.summary : null;
-    if (!isPlainObject(summary)) {
+    if (!isPlainObject(summary) || !Array.isArray(summary.buckets)) {
       skippedEntries += 1;
       continue;
     }
+    summaries.push({
+      summary,
+      filtered: isFiltered(entry.key),
+      readAt: toEpochMs(summary.readAt) ?? -Infinity,
+    });
+  }
 
-    const candidateSummary = {
-      readAt: nonEmptyString(summary.readAt) ?? summary.readAt ?? null,
-      untilDay: nonEmptyString(summary.untilDay) ?? summary.untilDay ?? null,
-      sinceDay: nonEmptyString(summary.sinceDay) ?? summary.sinceDay ?? null,
-      timeZone: nonEmptyString(summary.timeZone) ?? summary.timeZone ?? null,
-    };
-    if (
-      !latestSummary ||
-      (candidateSummary.readAt &&
-        (!latestSummary.readAt || candidateSummary.readAt >= latestSummary.readAt)) ||
-      (!candidateSummary.readAt && !latestSummary.readAt)
-    ) {
-      latestSummary = candidateSummary;
-    }
-
-    if (!Array.isArray(summary.buckets)) {
-      skippedEntries += 1;
-      continue;
-    }
+  const hasUnfiltered = summaries.some(({ filtered }) => !filtered);
+  let latest = null;
+  for (const { summary, filtered, readAt } of summaries) {
+    if (hasUnfiltered && filtered) continue;
+    if (!latest || readAt >= latest.readAt) latest = { summary, readAt };
 
     for (const bucket of summary.buckets) {
       if (!isPlainObject(bucket) || !isValidDay(bucket.day)) {
@@ -87,7 +90,10 @@ export function loadT3(cachePath) {
           : costUsdRaw !== null;
       const recordedCostUsd = hasRecordedCost ? Math.max(0, costUsdRaw) : 0;
 
-      records.push({
+      const key = JSON.stringify([bucket.day, provider, model]);
+      const previous = buckets.get(key);
+      if (previous && previous.readAt > readAt) continue;
+      const record = {
         source: 't3',
         day: bucket.day,
         provider,
@@ -99,10 +105,15 @@ export function loadT3(cachePath) {
         hasRecordedCost,
         recordedCostUsd,
         cacheSavingsUsd: nonNegative(bucket.cacheSavingsUsd),
-      });
+        unpricedRecords: nonNegative(bucket.unpricedRecords),
+        unpricedTokens: nonNegative(bucket.unpricedTokens),
+      };
+      buckets.set(key, { readAt, record });
     }
   }
 
+  const records = [...buckets.values()].map(({ record }) => record);
+  const latestSummary = latest?.summary;
   const warnings = [];
   if (skippedEntries > 0) warnings.push(`${skippedEntries} invalid T3 cache entr${skippedEntries === 1 ? 'y' : 'ies'} skipped`);
   if (skippedBuckets > 0) warnings.push(`${skippedBuckets} invalid T3 bucket${skippedBuckets === 1 ? '' : 's'} skipped`);

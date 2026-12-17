@@ -84,10 +84,13 @@ export function renderTable(headers, rows, align = []) {
   return lines;
 }
 
-/** RFC 4180-style CSV escaping (quotes fields containing comma, quote, CR, or LF). */
+/** Neutralize spreadsheet formulas before applying RFC 4180-style CSV escaping. */
 export function csvEscape(value) {
   if (value === null || value === undefined) return '';
-  const text = String(value);
+  let text = String(value);
+  if (/^[=+@\t\r-]/.test(text) && !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text)) {
+    text = "'" + text;
+  }
   if (/[",\r\n]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
   return text;
 }

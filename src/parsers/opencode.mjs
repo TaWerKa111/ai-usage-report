@@ -12,8 +12,10 @@ import {
 export const OPENCODE_MESSAGES_SQL = `
 SELECT session_id, time_created, data
 FROM message
-WHERE json_extract(data, '$.role') = 'assistant'
+WHERE CASE WHEN json_valid(data) = 1 THEN
+  json_extract(data, '$.role') = 'assistant'
   AND json_extract(data, '$.tokens') IS NOT NULL
+END
 ORDER BY time_created ASC
 `.trim();
 
@@ -71,7 +73,7 @@ export async function queryViaNodeSqlite(dbPath, sql) {
 
 /** Read rows through the sqlite3 CLI in `-readonly -json` mode. */
 export function queryViaSqliteCli(dbPath, sql) {
-  const stdout = execFileSync('sqlite3', ['-readonly', '-json', dbPath, sql], {
+  const stdout = execFileSync('sqlite3', ['-init', '/dev/null', '-readonly', '-json', dbPath, sql], {
     encoding: 'utf8',
     maxBuffer: 256 * 1024 * 1024,
     stdio: ['ignore', 'pipe', 'pipe'],

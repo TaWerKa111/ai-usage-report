@@ -238,8 +238,8 @@ test('buildReport filters by date, aggregates tokens/costs/sessions, and separat
   assert.equal(t.reasoningTokens, 60);
   assert.equal(t.cacheHitPct, 59.1304);
   assert.equal(t.recordedCostUsd, 2);
-  assertClose(assert, t.estimatedCostUsd, 0.0192875, 1e-12);
-  assertClose(assert, t.costUsd, 2.0192875, 1e-12);
+  assertClose(assert, t.estimatedCostUsd, 0.0197875, 1e-12);
+  assertClose(assert, t.costUsd, 2.0197875, 1e-12);
   assert.equal(t.costStatus, 'mixed');
   assert.equal(t.cacheSavingsUsd, 1.25);
   assert.equal(t.sessions, 8); // T3 reported 3+2 plus local unique sessions 2+1
@@ -290,7 +290,7 @@ test('buildReport filters by date, aggregates tokens/costs/sessions, and separat
   assert.equal(codexGpt.tokens, 4350);
   assert.equal(codexGpt.sessions, 1, 'same Codex session across two days counts once');
   assert.equal(codexGpt.records, 2);
-  assertClose(assert, codexGpt.estimatedCostUsd, 0.0051875, 1e-12);
+  assertClose(assert, codexGpt.estimatedCostUsd, 0.0056875, 1e-12);
   assert.equal(codexGpt.costStatus, 'estimated');
 
   assert.equal(codexUnknown.tokens, 110);
@@ -321,7 +321,7 @@ test('buildReport filters by date, aggregates tokens/costs/sessions, and separat
   assert.equal(t3Source.info.cacheUntilDay, '2026-02-12');
 
   assert.equal(codexSource.tokens, 4460);
-  assertClose(assert, codexSource.estimatedCostUsd, 0.0051875, 1e-12);
+  assertClose(assert, codexSource.estimatedCostUsd, 0.0056875, 1e-12);
   assert.equal(codexSource.costStatus, 'estimated');
   assert.equal(codexSource.sessions, 2);
   assert.equal(codexSource.records, 3);
@@ -352,7 +352,7 @@ test('buildReport filters by date, aggregates tokens/costs/sessions, and separat
   assert.equal(day1.records, 6);
   assert.equal(day1.sessions, 4);
   assert.equal(day1.recordedCostUsd, 2);
-  assertClose(assert, day1.estimatedCostUsd, 0.003375, 1e-12);
+  assertClose(assert, day1.estimatedCostUsd, 0.003875, 1e-12);
   assert.equal(day1.costStatus, 'mixed');
   assert.equal(day2.tokens, 9420);
   assert.equal(day2.records, 6);
@@ -367,7 +367,7 @@ test('buildReport filters by date, aggregates tokens/costs/sessions, and separat
   assert.equal(report.guardrails.status, 'FAIL');
   assert.equal(report.guardrails.ok, false);
   assert.equal(report.guardrails.summary.fail, 1);
-  assert.equal(report.guardrails.rules[0].costUsd, 2.0192875);
+  assert.equal(report.guardrails.rules[0].costUsd, 2.0197875);
 
   // Entire report must be JSON-serializable without loss.
   const cloned = JSON.parse(JSON.stringify(report));

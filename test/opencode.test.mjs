@@ -9,7 +9,7 @@ import {
   queryOpenCodeRows,
   queryViaSqliteCli,
 } from '../src/parsers/opencode.mjs';
-import { createOpenCodeDb, tempDir } from './helpers.mjs';
+import { createOpenCodeDb, tempDir, writeFixture } from './helpers.mjs';
 
 const hasSqlite3Cli = spawnSync('sqlite3', ['-version'], { encoding: 'utf8' }).status === 0;
 
@@ -35,6 +35,12 @@ async function makeFixtureDb(t) {
   const dir = tempDir(t);
   const dbPath = `${dir}/opencode.db`;
   await createOpenCodeDb(dbPath, [
+    {
+      id: 'malformed',
+      session_id: 's1',
+      time_created: ms('2026-02-10T09:00:00.000Z'),
+      data: '{broken JSON',
+    },
     {
       id: 'm1',
       session_id: 's1',
@@ -279,4 +285,20 @@ test('OpenCode parser tolerates injected malformed rows and rejects missing DBs'
   ]);
 
   await assert.rejects(() => loadOpenCode(`${dir}/does-not-exist.db`), /OpenCode database not found/);
+});
+
+test('OpenCode SQLite CLI ignores ~/.sqliterc', { skip: !hasSqlite3Cli }, async (t) => {
+  const { dir, dbPath } = await makeFixtureDb(t);
+  writeFixture(dir, '.sqliterc', '.print init-file-ran\n');
+
+  const moduleUrl = new URL('../src/parsers/opencode.mjs', import.meta.url).href;
+  const result = spawnSync(process.execPath, [
+    '--input-type=module', '-e',
+    `import { queryViaSqliteCli } from ${JSON.stringify(moduleUrl)};
+     const rows = queryViaSqliteCli(process.argv[1], 'SELECT 1 AS value');
+     process.stdout.write(JSON.stringify(rows));`,
+    dbPath,
+  ], { encoding: 'utf8', env: { ...process.env, HOME: dir, USERPROFILE: dir } });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), [{ value: 1 }]);
 });

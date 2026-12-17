@@ -18,11 +18,11 @@ const PERIOD = ['--since', '2026-02-10', '--until', '2026-02-11'];
 
 // Expected values for the synthetic full fixture in the 2026-02-10..2026-02-11 window.
 const EXPECTED = {
-  tokens: 11610,
+  tokens: 11560,
   uncached: 5250,
   cached: 3750,
   cacheWrite: 600,
-  output: 1950,
+  output: 1900,
   reasoning: 60,
   cacheHitPct: 39.0625,
   recorded: 2.5123,
@@ -80,7 +80,7 @@ test('human report works end-to-end across all auto-detected sources', async (t)
   assert.match(out, /^AI Usage Report\n===============\n/);
   assert.match(out, /Period: +2026-02-10 \.\. 2026-02-11 \(2 days, UTC\)/);
   assert.match(out, /Sources loaded: +t3, codex, claude, opencode/);
-  assert.match(out, /Total tokens: +11\.6K \(11,610\)/);
+  assert.match(out, /Total tokens: +11\.6K \(11,560\)/);
   assert.match(out, /Total cost: +~\$2\.5423\* \(\$2\.5123 recorded, \$0\.0300 estimated, 2 unpriced records\)/);
   assert.match(out, /Cache hit rate: +39\.1%/);
   assert.match(out, /Sessions \/ records: +8 \/ 14/);
@@ -124,7 +124,7 @@ test('human report works end-to-end across all auto-detected sources', async (t)
     cursor = position;
   }
   assert.match(out, /\| t3 +\| codex +\| gpt-5 +\| +460 \| +4\.0% \| +\$2\.5000 \|/);
-  assert.match(out, /\| t3 +\| mystery +\| unpriced-local-model +\| +1\.0K \| +8\.6% \| +\$0\.00\* \|/);
+  assert.match(out, /\| t3 +\| mystery +\| unpriced-local-model +\| +1\.0K \| +8\.7% \| +\$0\.00\* \|/);
 
   // Optional sections and footers.
   assert.equal(out.includes('Source breakdown'), false);
@@ -215,7 +215,7 @@ test('JSON report exposes the full schema, exact totals, and ignores --top for d
     ['t3', 't3-provider', 'claude-sonnet-4-5-20250929', { tokens: 1000, recordedCostUsd: 0, estimatedCostUsd: 0.015, costUsd: 0.015, costStatus: 'estimated', sessions: 1, records: 1, unpricedRecords: 0, unpricedTokens: 0, cacheSavingsUsd: 0 }],
     ['opencode', 'deepseek', 'deepseek-chat', { tokens: 1800, recordedCostUsd: 0.0123, estimatedCostUsd: 0, costUsd: 0.0123, costStatus: 'recorded', sessions: 1, records: 2, unpricedRecords: 0, unpricedTokens: 0, cacheSavingsUsd: 0 }],
     ['claude', 'anthropic', 'claude-3-5-sonnet-20241022', { tokens: 3750, recordedCostUsd: 0, estimatedCostUsd: 0.009225, costUsd: 0.009225, costStatus: 'estimated', sessions: 1, records: 1, unpricedRecords: 0, unpricedTokens: 0, cacheSavingsUsd: 0 }],
-    ['codex', 'openai', 'gpt-4.1', { tokens: 1950, recordedCostUsd: 0, estimatedCostUsd: 0.005075, costUsd: 0.005075, costStatus: 'estimated', sessions: 1, records: 2, unpricedRecords: 0, unpricedTokens: 0, cacheSavingsUsd: 0 }],
+    ['codex', 'openai', 'gpt-4.1', { tokens: 1900, recordedCostUsd: 0, estimatedCostUsd: 0.005075, costUsd: 0.005075, costStatus: 'estimated', sessions: 1, records: 2, unpricedRecords: 0, unpricedTokens: 0, cacheSavingsUsd: 0 }],
     ['claude', 'anthropic', 'claude-3-5-haiku-20241022', { tokens: 550, recordedCostUsd: 0, estimatedCostUsd: 0.000528, costUsd: 0.000528, costStatus: 'estimated', sessions: 1, records: 1, unpricedRecords: 0, unpricedTokens: 0, cacheSavingsUsd: 0 }],
     ['codex', 'openai', 'gpt-4o-mini', { tokens: 1100, recordedCostUsd: 0, estimatedCostUsd: 0.0001725, costUsd: 0.0001725, costStatus: 'estimated', sessions: 1, records: 1, unpricedRecords: 0, unpricedTokens: 0, cacheSavingsUsd: 0 }],
     ['t3', 'mystery', 'unpriced-local-model', { tokens: 1000, recordedCostUsd: 0, estimatedCostUsd: 0, costUsd: 0, costStatus: 'unpriced', sessions: 1, records: 2, unpricedRecords: 2, unpricedTokens: 1000, cacheSavingsUsd: 0 }],
@@ -267,7 +267,7 @@ test('JSON report exposes the full schema, exact totals, and ignores --top for d
 
   assert.equal(bySource.codex.path, fixture.paths.sessionsDir);
   assert.equal(bySource.codex.modelCount, 2);
-  assert.equal(bySource.codex.tokens, 3050);
+  assert.equal(bySource.codex.tokens, 3000);
   assert.equal(bySource.codex.recordedCostUsd, 0);
   assert.equal(bySource.codex.estimatedCostUsd, 0.0052475);
   assert.equal(bySource.codex.costStatus, 'estimated');
@@ -328,11 +328,11 @@ test('JSON report exposes the full schema, exact totals, and ignores --top for d
     },
     {
       day: '2026-02-10',
-      tokens: 8460,
+      tokens: 8410,
       uncachedInputTokens: 3600,
       cachedInputTokens: 3400,
       cacheCreationTokens: 600,
-      outputTokens: 800,
+      outputTokens: 750,
       reasoningTokens: 60,
       cacheHitPct: 44.7368,
       recordedCostUsd: 2.5123,
@@ -543,7 +543,7 @@ test('--no-estimate disables estimated costs while preserving recorded costs', a
   assert.equal(report.totals.costUsd, EXPECTED.recorded);
   assert.equal(report.totals.costStatus, 'recorded');
   assert.equal(report.totals.unpricedRecords, 8);
-  assert.equal(report.totals.unpricedTokens, 9350);
+  assert.equal(report.totals.unpricedTokens, 9300);
 
   assert.deepEqual(
     report.models.map((row) => [row.source, row.model, row.costStatus, row.costUsd, row.unpricedRecords]),
@@ -651,7 +651,7 @@ test('--sources isolates stores and canonicalizes requested source order', async
   const codexClaude = runJson([...PERIOD, '--sources', 'codex,claude', '--json'], fixture);
   assert.equal(codexClaude.result.status, 0, codexClaude.result.stderr);
   assert.deepEqual(codexClaude.report.meta.sourcesLoaded, ['codex', 'claude']);
-  assert.equal(codexClaude.report.totals.tokens, 7350);
+  assert.equal(codexClaude.report.totals.tokens, 7300);
   assert.equal(codexClaude.report.totals.recordedCostUsd, 0);
   assert.equal(codexClaude.report.totals.estimatedCostUsd, 0.0150005);
   assert.equal(codexClaude.report.totals.costStatus, 'estimated');
@@ -663,7 +663,7 @@ test('--sources isolates stores and canonicalizes requested source order', async
   assert.equal(reversed.result.status, 0, reversed.result.stderr);
   assert.deepEqual(reversed.report.meta.sourcesRequested, ['codex', 'opencode']);
   assert.deepEqual(reversed.report.meta.sourcesLoaded, ['codex', 'opencode']);
-  assert.equal(reversed.report.totals.tokens, 4850);
+  assert.equal(reversed.report.totals.tokens, 4800);
   assert.equal(reversed.report.totals.recordedCostUsd, 0.0123);
   assert.equal(reversed.report.totals.estimatedCostUsd, 0.0052475);
   assert.equal(reversed.report.totals.sessions, 3);
@@ -686,7 +686,7 @@ test('source selection supports auto-detect, store-flag implication, explicit al
   assert.deepEqual(autoReport.meta.sourcesRequested, ['t3', 'codex', 'claude', 'opencode']);
   assert.deepEqual(autoReport.meta.sourcesLoaded, ['t3', 'codex']);
   assert.deepEqual(autoReport.meta.warnings, []);
-  assert.equal(autoReport.totals.tokens, 2460 + 3050);
+  assert.equal(autoReport.totals.tokens, 2460 + 3000);
   assert.equal(autoReport.totals.recordedCostUsd, 2.5);
   assert.equal(autoReport.totals.estimatedCostUsd, 0.015 + 0.0052475);
 
@@ -966,6 +966,7 @@ test('--help, -h, --version, and -v print the expected text', () => {
 
 test('invalid CLI usage exits 2 with a helpful message', () => {
   const cases = [
+    [['--days', '2', '--until', '0000-01-01'], /must produce a valid start date/],
     [['--days', '0'], /--days must be a positive integer/],
     [['--days', '-1'], /--days must be a positive integer/],
     [['--days', 'abc'], /--days must be a positive integer/],
@@ -1022,7 +1023,7 @@ test('corrupt sources are skipped with warnings while healthy sources still load
   assert.deepEqual(json.report.meta.sourcesLoaded, ['codex']);
   assert.equal(json.report.meta.warnings.length, 1);
   assert.match(json.report.meta.warnings[0], /^t3: Cannot parse T3 Code cache .*bad-t3\.json.* as JSON/);
-  assert.equal(json.report.totals.tokens, 3050);
+  assert.equal(json.report.totals.tokens, 3000);
   assert.equal(json.report.totals.estimatedCostUsd, 0.0052475);
   assert.equal(json.report.sources.length, 1);
 
