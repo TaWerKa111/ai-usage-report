@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "name": "Example engineering usage policy",
+  "description": "Starter policy for the selected reporting period. Model patterns are glob-style and case-insensitive; adjust them to match your own routing rules. Run: ai-usage-report --guardrails examples/guardrails.example.json --by-source --by-day",
+  "rules": [
+    {
+      "id": "premium-models-share",
+      "type": "share",
+      "severity": "warn",
+      "description": "Keep premium models within 20% of tokens and 40% of spend.",
+      "models": ["claude-opus-*", "gpt-5-pro", "o3-pro"],
+      "maxTokenSharePct": 20,
+      "maxCostSharePct": 40
+    },
+    {
+      "id": "frontier-model-budget",
+      "type": "cost",
+      "severity": "warn",
+      "description": "Cap Claude Opus and GPT-5 Pro spend for the reporting period.",
+      "models": ["claude-opus-*", "gpt-5-pro"],
+      "maxCostUsd": 100
+    },
+    {
+      "id": "period-budget",
+      "type": "cost",
+      "severity": "fail",
+      "description": "Hard cap on total recorded plus estimated spend for the reporting period.",
+      "maxCostUsd": 500
+    },
+    {
+      "id": "retired-models",
+      "type": "retired",
+      "severity": "fail",
+      "description": "Example retired identifiers; replace these patterns with models your team has retired.",
+      "models": ["claude-3-5-sonnet-*", "gpt-4o-2024-*"]
+    }
+  ]
+}

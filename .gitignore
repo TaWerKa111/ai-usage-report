@@ -1,0 +1,18 @@
+# Dependencies (this project has none at runtime)
+node_modules/
+
+# Test and coverage output
+coverage/
+.nyc_output/
+*.log
+
+# Local environment and editor files
+.env
+.env.*
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Packaging artifacts
+*.tgz

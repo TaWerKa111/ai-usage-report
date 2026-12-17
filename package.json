@@ -1,0 +1,38 @@
+{
+  "name": "ai-usage-report",
+  "version": "1.0.0",
+  "description": "Private, offline CLI that aggregates AI coding usage from local session stores without reading prompt text.",
+  "type": "module",
+  "bin": {
+    "ai-usage-report": "./bin/ai-usage-report.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "examples",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "start": "node bin/ai-usage-report.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "ai",
+    "usage",
+    "tokens",
+    "cost",
+    "cli",
+    "offline",
+    "privacy",
+    "t3-code",
+    "codex",
+    "claude-code",
+    "opencode"
+  ],
+  "author": "Gleb Pilikin",
+  "license": "MIT"
+}
